@@ -1,0 +1,2053 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Розклад</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script>
+  (function () {
+    var t = 'light';
+    try {
+      t = localStorage.getItem('schedule-theme') ||
+        (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    } catch (e) {}
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
+<style>
+  /* ================= tokens ================= */
+  :root, [data-theme="light"] {
+    --paper: #EFEADD;
+    --card: #FAF7EF;
+    --ink: #1C1E1A;
+    --ink-soft: #5B5E55;
+    --line: #D6CFBD;
+    --signal: #E4501E;
+    --sage: #7E9373;
+    --warn: #C98A12;
+    --bad: #C8392B;
+    --tg-bg: #D9E2D0;
+    --tg-bubble: #FFFFFF;
+    --code-bg: #E9EEF1;
+    --code-fg: #1F2A30;
+    --meta: #7B8A8F;
+    --fur: #1C1E1A;
+    --fur-line: #FAF7EF;
+    --shadow: rgba(28, 30, 26, .14);
+    --radius: 14px;
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    --paper: #181A16;
+    --card: #22251F;
+    --ink: #ECE6D6;
+    --ink-soft: #A3A192;
+    --line: #383B32;
+    --signal: #FF6B3D;
+    --sage: #93AA85;
+    --warn: #E2B341;
+    --bad: #F0624F;
+    --tg-bg: #17212B;
+    --tg-bubble: #182533;
+    --code-bg: #10171F;
+    --code-fg: #D5E1EA;
+    --meta: #6D8193;
+    --fur: #3A3E36;
+    --fur-line: #ECE6D6;
+    --shadow: rgba(0, 0, 0, .45);
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--paper);
+    color: var(--ink);
+    font: 400 15px/1.5 Manrope, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+    transition: background-color .3s, color .3s;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+  ::selection { background: var(--signal); color: #fff; }
+
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+  /* ================= layout ================= */
+  .app {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 36px 28px 24px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr);
+    gap: 36px;
+    align-items: start;
+  }
+
+  header.top {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 20px;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: end; gap: 22px; flex-wrap: wrap; }
+  .brand h1 {
+    margin: 0;
+    font: 800 clamp(44px, 7vw, 76px)/.92 Fraunces, Georgia, serif;
+    letter-spacing: -0.025em;
+    display: flex;
+  }
+  .brand h1 .ch {
+    display: inline-block;
+    animation: chIn .7s cubic-bezier(.2, .9, .3, 1.3) both;
+    animation-delay: calc(var(--i) * 45ms);
+    transition: transform .25s cubic-bezier(.2, .9, .3, 1.6), color .2s;
+  }
+  .brand h1 .ch:hover { transform: translateY(-10px) rotate(-6deg); color: var(--signal); }
+  .brand h1 .dot { color: var(--signal); animation: chIn .7s both, dotPulse 4s 1.2s ease-in-out infinite; }
+  .brand p { margin: 0 0 6px; max-width: 290px; color: var(--ink-soft); font-size: 14px; }
+
+  .top-tools { display: flex; gap: 8px; align-items: center; }
+
+  @keyframes chIn {
+    from { opacity: 0; transform: translateY(40px) rotate(8deg); }
+  }
+  @keyframes dotPulse {
+    0%, 85%, 100% { transform: scale(1); }
+    90% { transform: scale(1.5) translateY(-6px); }
+    95% { transform: scale(.9); }
+  }
+
+  /* ================= generic controls ================= */
+  .icon-btn {
+    width: 34px; height: 34px;
+    flex: none;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: transparent;
+    display: grid; place-items: center;
+    color: var(--ink-soft);
+    font-size: 15px;
+    line-height: 1;
+    padding: 0;
+    position: relative;
+    overflow: hidden;
+    transition: background .15s, color .15s, border-color .15s, transform .15s;
+  }
+  .icon-btn:hover { background: var(--ink); color: var(--card); border-color: var(--ink); }
+  .icon-btn:active { transform: scale(.9); }
+  .icon-btn.danger:hover { background: var(--bad); border-color: var(--bad); color: #fff; }
+  .icon-btn[aria-pressed="true"] { background: var(--sage); border-color: var(--sage); color: #fff; }
+  .icon-btn:disabled { opacity: .35; pointer-events: none; }
+  .icon-btn.sm { width: 28px; height: 28px; font-size: 12px; }
+  .icon-btn.lg { width: 42px; height: 42px; }
+
+  .btn {
+    padding: 13px 16px;
+    border-radius: var(--radius);
+    border: 2px solid var(--ink);
+    background: var(--ink);
+    color: var(--card);
+    font-weight: 800;
+    position: relative;
+    overflow: hidden;
+    transition: transform .12s, box-shadow .15s, background .2s, border-color .2s;
+  }
+  .btn:hover { box-shadow: 4px 4px 0 var(--signal); transform: translate(-2px, -2px); }
+  .btn:active { transform: translate(0, 0) scale(.98); box-shadow: 0 0 0 var(--signal); }
+  .btn.ghost { background: var(--card); color: var(--ink); }
+  .btn.ghost:hover { box-shadow: 4px 4px 0 var(--sage); }
+  .btn.done { background: var(--sage); border-color: var(--sage); }
+  .btn.small { padding: 9px 12px; font-size: 13px; border-width: 1.5px; font-weight: 700; }
+
+  .chip {
+    padding: 7px 13px;
+    border-radius: 999px;
+    border: 1.5px solid var(--line);
+    background: var(--card);
+    font-size: 13px;
+    font-weight: 700;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .15s, transform .12s, background .15s;
+  }
+  .chip:hover { border-color: var(--ink); }
+  .chip:active { transform: scale(.95); }
+
+  .ripple {
+    position: absolute;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: .25;
+    transform: scale(0);
+    pointer-events: none;
+    animation: ripple .55s ease-out forwards;
+  }
+  @keyframes ripple { to { transform: scale(1); opacity: 0; } }
+
+  .toggle {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    cursor: pointer;
+    user-select: none;
+    padding: 6px 0;
+  }
+  .toggle input { position: absolute; opacity: 0; pointer-events: none; }
+  .switch {
+    flex: none;
+    width: 42px; height: 24px;
+    border-radius: 999px;
+    background: var(--line);
+    position: relative;
+    transition: background .25s;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--card);
+    box-shadow: 0 1px 2px var(--shadow);
+    transition: transform .3s cubic-bezier(.3, 1.6, .5, 1);
+  }
+  .toggle input:checked + .switch { background: var(--sage); }
+  .toggle input:checked + .switch::after { transform: translateX(18px); }
+  .toggle input:focus-visible + .switch { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+  .seg {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    gap: 2px;
+  }
+  .seg button {
+    min-width: 36px;
+    padding: 5px 9px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    font: 500 14px "IBM Plex Mono", monospace;
+    transition: background .2s, color .2s, transform .15s;
+  }
+  .seg button:hover { background: var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--card); animation: pop .3s; }
+
+  @keyframes pop {
+    0% { transform: scale(.8); }
+    60% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+  }
+
+  /* ================= theme switch ================= */
+  .theme-btn svg { width: 20px; height: 20px; }
+  .theme-btn .sun, .theme-btn .moon { transition: transform .5s cubic-bezier(.3, 1.4, .5, 1), opacity .3s; transform-origin: 12px 12px; }
+  [data-theme="dark"] .theme-btn .sun { transform: rotate(90deg) scale(0); opacity: 0; }
+  [data-theme="light"] .theme-btn .moon { transform: rotate(-90deg) scale(0); opacity: 0; }
+
+  /* ================= editor ================= */
+  .editor { display: flex; flex-direction: column; gap: 16px; }
+
+  .title-row { display: flex; gap: 10px; align-items: stretch; }
+  .emoji-pick {
+    width: 64px;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--card);
+    font-size: 24px;
+    text-align: center;
+    cursor: pointer;
+  }
+  .title-input {
+    flex: 1;
+    min-width: 0;
+    padding: 14px 16px;
+    background: var(--card);
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    font: 600 21px Fraunces, Georgia, serif;
+    transition: box-shadow .2s;
+  }
+  .title-input:focus, .emoji-pick:focus { outline: none; box-shadow: 4px 4px 0 var(--signal); }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .toolbar .label { font-size: 13px; font-weight: 700; color: var(--ink-soft); margin-right: 2px; }
+  .toolbar .spacer { flex: 1; }
+
+  .days { display: flex; flex-direction: column; gap: 14px; min-height: 40px; }
+
+  .empty {
+    border: 2px dashed var(--line);
+    border-radius: var(--radius);
+    padding: 34px 20px;
+    text-align: center;
+    color: var(--ink-soft);
+    animation: dayIn .4s both;
+  }
+  .empty strong { display: block; color: var(--ink); font: 700 20px Fraunces, Georgia, serif; margin-bottom: 4px; }
+
+  .day {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-left: 6px solid var(--dot, var(--sage));
+    border-radius: var(--radius);
+    padding: 14px 16px 12px;
+    position: relative;
+    transition: border-color .3s, box-shadow .2s, opacity .2s;
+  }
+  .day:hover { box-shadow: 0 6px 22px -14px var(--shadow); }
+  .day.is-off { opacity: .78; background: repeating-linear-gradient(135deg, var(--card) 0 12px, var(--paper) 12px 24px); }
+  .day.load { animation: dayIn .55s cubic-bezier(.2, .9, .3, 1.2) both; animation-delay: calc(var(--i) * 70ms + 250ms); }
+  .day.enter { animation: dayIn .45s cubic-bezier(.2, .9, .3, 1.25) both; }
+  .day.leaving, .slot.leaving { animation: leave .22s ease forwards; pointer-events: none; }
+  .day.dragging { opacity: .4; }
+  .day.drop-before::before, .day.drop-after::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--signal);
+    animation: pop .25s;
+  }
+  .day.drop-before::before { top: -10px; }
+  .day.drop-after::after { bottom: -10px; }
+
+  @keyframes dayIn { from { opacity: 0; transform: translateY(16px) scale(.97); } }
+  @keyframes leave { to { opacity: 0; transform: scale(.94) translateX(10px); } }
+
+  .day-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .grip {
+    width: 22px; height: 30px;
+    border: none;
+    background: transparent;
+    color: var(--ink-soft);
+    cursor: grab;
+    font-size: 15px;
+    letter-spacing: -3px;
+    padding: 0;
+    flex: none;
+  }
+  .grip:active { cursor: grabbing; }
+  .day-name {
+    flex: 1;
+    min-width: 60px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px dashed var(--line);
+    padding: 4px 2px;
+    font: 700 19px Fraunces, Georgia, serif;
+    transition: border-color .2s;
+  }
+  .day-name:focus { outline: none; border-bottom-color: var(--signal); }
+  .today {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--signal);
+    white-space: nowrap;
+  }
+  .today i {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--signal);
+    animation: beacon 1.6s infinite;
+  }
+  @keyframes beacon {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal) 60%, transparent); }
+    100% { box-shadow: 0 0 0 9px transparent; }
+  }
+  .day-total {
+    font: 500 12px "IBM Plex Mono", monospace;
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+
+  .day-tools { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 4px; }
+  .swatch {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    background: transparent;
+    font-size: 15px;
+    line-height: 1;
+    padding: 0;
+    display: grid; place-items: center;
+    transition: transform .2s cubic-bezier(.3, 1.6, .5, 1), border-color .2s;
+  }
+  .swatch:hover { transform: scale(1.2) rotate(-8deg); }
+  .swatch[aria-pressed="true"] { border-color: var(--ink); animation: pop .35s; }
+  .tool-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+
+  .off-note { margin: 6px 0 2px; color: var(--ink-soft); font-size: 14px; }
+
+  .slot {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) auto minmax(0, 1fr) 64px 28px;
+    gap: 8px;
+    align-items: center;
+    margin-top: 6px;
+  }
+  .slot.enter { animation: slotIn .35s cubic-bezier(.2, .9, .3, 1.3) both; }
+  @keyframes slotIn { from { opacity: 0; transform: translateX(-14px); } }
+  .bullet {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--ink);
+    justify-self: center;
+    transition: background .2s, transform .2s;
+  }
+  .slot.warn .bullet { background: var(--warn); transform: scale(1.5); }
+  .slot.bad .bullet { background: var(--bad); transform: scale(1.5); }
+  .time {
+    width: 100%;
+    padding: 8px 8px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--paper);
+    font: 500 14px "IBM Plex Mono", monospace;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .time:focus { outline: none; border-color: var(--signal); box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal) 20%, transparent); }
+  .slot.warn .time { border-color: var(--warn); }
+  .slot.bad .time { border-color: var(--bad); animation: shake .35s; }
+  @keyframes shake {
+    25% { transform: translateX(-3px); }
+    75% { transform: translateX(3px); }
+  }
+  .sep { color: var(--ink-soft); font-family: "IBM Plex Mono", monospace; }
+  .dur { font: 500 12px "IBM Plex Mono", monospace; color: var(--ink-soft); text-align: right; white-space: nowrap; }
+  .slot.bad .dur { color: var(--bad); }
+  .slot.warn .dur { color: var(--warn); }
+
+  .add-slot {
+    margin-top: 10px;
+    background: none;
+    border: none;
+    padding: 4px 0;
+    color: var(--signal);
+    font-weight: 800;
+    font-size: 14px;
+  }
+  .add-slot:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+  .btn-add {
+    padding: 14px 18px;
+    border-radius: var(--radius);
+    border: 2px dashed var(--ink-soft);
+    background: transparent;
+    font-weight: 800;
+    color: var(--ink-soft);
+    position: relative;
+    overflow: hidden;
+    transition: border-color .2s, color .2s, background .2s;
+  }
+  .btn-add:hover { border-color: var(--ink); color: var(--ink); border-style: solid; }
+
+  /* ================= side ================= */
+  .side {
+    position: sticky;
+    top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .side h2 { font: 700 18px Fraunces, Georgia, serif; margin: 0; }
+  .side-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+
+  .chat {
+    background: var(--tg-bg);
+    border-radius: 22px;
+    padding: 20px 16px;
+    border: 1px solid var(--line);
+    transition: background .3s;
+    max-height: 56vh;
+    overflow: auto;
+  }
+  .bubble {
+    background: var(--tg-bubble);
+    border-radius: 14px 14px 14px 4px;
+    padding: 10px;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, .08);
+    animation: dayIn .5s .2s both;
+  }
+  .bubble pre {
+    margin: 0;
+    background: var(--code-bg);
+    border-radius: 10px;
+    padding: 14px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font: 400 13.5px/1.6 "IBM Plex Mono", ui-monospace, monospace;
+    color: var(--code-fg);
+    min-height: 120px;
+    transition: background .3s, color .3s;
+  }
+  .bubble pre.plain {
+    background: transparent;
+    padding: 6px;
+    font-family: Manrope, system-ui, sans-serif;
+    font-size: 15px;
+  }
+  .ln { display: block; min-height: 1.6em; border-radius: 4px; padding: 0 4px; margin: 0 -4px; }
+  .ln.flash { animation: flash 1.1s ease-out; }
+  @keyframes flash {
+    0% { background: color-mix(in srgb, var(--signal) 38%, transparent); }
+    100% { background: transparent; }
+  }
+  .bubble-meta {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--meta);
+    margin-top: 4px;
+  }
+  .typing { display: none; }
+  .typing i {
+    display: inline-block;
+    width: 4px; height: 4px;
+    margin: 0 1px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: dots 1s infinite;
+  }
+  .typing i:nth-child(2) { animation-delay: .15s; }
+  .typing i:nth-child(3) { animation-delay: .3s; }
+  @keyframes dots { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-3px); } }
+  .bubble-meta.is-typing .typing { display: inline; }
+  .bubble-meta.is-typing .clock { display: none; }
+
+  .out-actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+  .exports { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .meter-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-soft); margin-bottom: 5px; }
+  .meter { height: 6px; border-radius: 6px; background: var(--line); overflow: hidden; }
+  .meter i {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: inherit;
+    background: var(--sage);
+    transition: width .4s cubic-bezier(.3, 1.4, .5, 1), background .3s;
+  }
+  .meter.hot i { background: var(--warn); }
+  .meter.over i { background: var(--bad); }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 10px 8px;
+  }
+  .stat b { display: block; font: 800 22px/1.1 Fraunces, Georgia, serif; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12px; color: var(--ink-soft); }
+  .stat.alert b { color: var(--warn); }
+  .stat b.bump { animation: pop .35s; }
+
+  details.panel {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 0 16px;
+  }
+  details.panel summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 14px 0;
+    font-weight: 800;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  details.panel summary::-webkit-details-marker { display: none; }
+  details.panel summary::after {
+    content: "";
+    width: 9px; height: 9px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg) translateY(-3px);
+    transition: transform .3s;
+  }
+  details.panel[open] summary::after { transform: rotate(-135deg) translateY(-2px); }
+  details.panel[open] .panel-body { animation: dayIn .3s both; }
+  .panel-body { padding-bottom: 14px; display: grid; gap: 6px; }
+  .opt { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; font-size: 14px; flex-wrap: wrap; }
+  .opt select, .opt input[type="text"] {
+    padding: 7px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .opt input[type="text"] { flex: 1; min-width: 160px; }
+
+  .hint { font-size: 13px; color: var(--ink-soft); margin: 0; }
+
+  /* ================= toasts ================= */
+  .toasts {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    z-index: 50;
+    pointer-events: none;
+  }
+  .toast {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--ink);
+    color: var(--card);
+    padding: 11px 14px 11px 18px;
+    border-radius: 14px;
+    font-weight: 700;
+    font-size: 14px;
+    box-shadow: 0 10px 30px -10px var(--shadow);
+    animation: toastIn .4s cubic-bezier(.2, .9, .3, 1.3) both;
+  }
+  .toast.out { animation: toastOut .25s ease forwards; }
+  .toast button {
+    background: transparent;
+    border: 1.5px solid currentColor;
+    border-radius: 9px;
+    padding: 4px 10px;
+    font-weight: 800;
+    font-size: 13px;
+    color: var(--signal);
+  }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(20px) scale(.9); } }
+  @keyframes toastOut { to { opacity: 0; transform: translateY(10px) scale(.95); } }
+
+  /* ================= dialogs ================= */
+  dialog {
+    border: 2px solid var(--ink);
+    border-radius: 20px;
+    background: var(--card);
+    color: var(--ink);
+    padding: 22px;
+    width: min(560px, calc(100vw - 32px));
+    box-shadow: 8px 8px 0 var(--signal);
+  }
+  dialog[open] { animation: dlgIn .35s cubic-bezier(.2, .9, .3, 1.25); }
+  dialog::backdrop { background: rgba(10, 12, 9, .45); backdrop-filter: blur(3px); animation: fade .3s; }
+  @keyframes dlgIn { from { opacity: 0; transform: translateY(24px) scale(.95); } }
+  @keyframes fade { from { opacity: 0; } }
+  dialog h3 { margin: 0 0 6px; font: 800 24px Fraunces, Georgia, serif; }
+  dialog p { margin: 0 0 12px; color: var(--ink-soft); font-size: 14px; }
+  dialog textarea {
+    width: 100%;
+    height: 220px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    padding: 12px;
+    font: 13px/1.5 "IBM Plex Mono", monospace;
+    resize: vertical;
+  }
+  dialog .err { color: var(--bad); font-size: 13px; min-height: 1.2em; margin: 6px 0 0; }
+  .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; align-items: center; font-size: 14px; }
+  kbd {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    border-bottom-width: 3px;
+    background: var(--paper);
+    font: 500 12px "IBM Plex Mono", monospace;
+    white-space: nowrap;
+  }
+
+  /* ================= fx ================= */
+  .confetti {
+    position: fixed;
+    width: 9px; height: 13px;
+    border-radius: 2px;
+    pointer-events: none;
+    z-index: 60;
+  }
+  .paw {
+    position: absolute;
+    font-size: 22px;
+    pointer-events: none;
+    z-index: 5;
+    animation: pawFade 1.6s ease-out forwards;
+  }
+  @keyframes pawFade {
+    0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--r)) scale(.4); }
+    15% { opacity: .9; transform: translate(-50%, -50%) rotate(var(--r)) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--r)) scale(1); }
+  }
+  .heart {
+    position: absolute;
+    pointer-events: none;
+    color: var(--signal);
+    font-size: 18px;
+    animation: heart 1.2s ease-out forwards;
+  }
+  @keyframes heart {
+    0% { opacity: 0; transform: translate(0, 0) scale(.5); }
+    20% { opacity: 1; transform: translate(var(--dx1), -20px) scale(1.1); }
+    100% { opacity: 0; transform: translate(var(--dx2), -90px) scale(.8); }
+  }
+
+  /* ================= floor: cat + goose ================= */
+  .floor {
+    position: relative;
+    max-width: 1200px;
+    height: 200px;
+    margin: 10px auto 0;
+    overflow: hidden;
+  }
+  .floor::before {
+    content: "";
+    position: absolute;
+    left: 28px; right: 28px; bottom: 26px;
+    height: 2px;
+    background: var(--ink);
+    opacity: .85;
+  }
+  .star {
+    position: absolute;
+    width: 3px; height: 3px;
+    border-radius: 50%;
+    background: var(--ink);
+    opacity: 0;
+    transition: opacity .6s;
+  }
+  [data-theme="dark"] .star { opacity: .7; animation: twinkle 3s infinite ease-in-out; }
+  @keyframes twinkle { 50% { opacity: .1; transform: scale(.5); } }
+  .moon {
+    position: absolute;
+    right: 9%;
+    top: 18px;
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    box-shadow: -8px 6px 0 0 var(--warn);
+    opacity: 0;
+    transform: translateY(20px) rotate(-30deg);
+    transition: opacity .6s, transform .8s cubic-bezier(.2, .9, .3, 1.2);
+  }
+  [data-theme="dark"] .moon { opacity: 1; transform: none; }
+
+  .critter {
+    position: absolute;
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+  }
+  .critter svg { width: 100%; height: 100%; overflow: visible; display: block; }
+  .say {
+    position: absolute;
+    left: 58%;
+    top: -12px;
+    background: var(--card);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    padding: 4px 10px;
+    font: 800 13px Manrope, system-ui, sans-serif;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateY(6px) scale(.85);
+    transition: opacity .2s, transform .25s cubic-bezier(.3, 1.6, .5, 1);
+    pointer-events: none;
+    z-index: 3;
+  }
+  .say.show { opacity: 1; transform: none; }
+
+  /* cat */
+  .cat { left: 18%; bottom: 22px; width: 200px; height: 150px; z-index: 1; }
+  .cat .fur { fill: var(--fur); transition: fill .4s; }
+  .cat .tail-path { stroke: var(--fur); transition: stroke .4s; }
+  .cat .whisk { stroke: var(--fur-line); }
+  .cat .tail { transform-origin: 142px 118px; animation: tail 2.4s ease-in-out infinite; }
+  .cat .head { transform-origin: 100px 110px; animation: bob 3.2s ease-in-out infinite; transition: transform .6s; }
+  .cat .body { transform-origin: 100px 140px; animation: breathe 3.2s ease-in-out infinite; }
+  .cat .eyes { transform-box: fill-box; transform-origin: center; animation: blink 4.5s infinite; }
+  .cat .pupil { transition: transform .12s ease-out; }
+  .cat .cpaw { animation: cpaw 1.6s ease-in-out infinite; }
+  .cat .cpaw.r { animation-delay: .8s; }
+  .cat .ear-l { transform-origin: 66px 60px; animation: twitch 6s infinite; }
+  .cat .closed { opacity: 0; transition: opacity .3s; }
+  .cat:hover .purr { animation: purr .09s linear infinite alternate; }
+  .cat.alert .tail { animation-duration: .7s; }
+  .cat.alert .cpaw { animation-duration: .45s; }
+  .cat.alert .head { animation-duration: 1.4s; }
+  .cat.sleep .eyes { opacity: 0; animation: none; }
+  .cat.sleep .closed { opacity: 1; }
+  .cat.sleep .head { animation: none; transform: translateY(8px) rotate(6deg); }
+  .cat.sleep .tail { animation-duration: 6s; }
+  .cat.sleep .cpaw { animation: none; }
+  .zzz {
+    position: absolute;
+    left: 60%;
+    top: 10px;
+    font: 800 16px Fraunces, Georgia, serif;
+    color: var(--ink-soft);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .cat.sleep .zzz { animation: zzz 2.6s infinite; }
+  .cat.sleep .zzz:nth-of-type(2) { animation-delay: .9s; font-size: 13px; }
+  .cat.sleep .zzz:nth-of-type(3) { animation-delay: 1.8s; font-size: 11px; }
+  @keyframes zzz {
+    0% { opacity: 0; transform: translate(0, 10px); }
+    30% { opacity: 1; }
+    100% { opacity: 0; transform: translate(26px, -40px) rotate(14deg); }
+  }
+
+  @keyframes tail { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(10deg); } }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px) rotate(-2deg); } }
+  @keyframes breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.02, .98); } }
+  @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+  @keyframes cpaw { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  @keyframes twitch { 0%, 90%, 100% { transform: rotate(0); } 93% { transform: rotate(-10deg); } 96% { transform: rotate(4deg); } }
+  @keyframes purr { to { transform: translate(.7px, -.4px); } }
+
+  /* goose */
+  .goose-wrap { position: absolute; left: 0; bottom: 22px; width: 170px; height: 150px; z-index: 2; will-change: transform; }
+  .goose-flip { width: 100%; height: 100%; transition: transform .25s; }
+  .goose { position: relative; width: 100%; height: 100%; }
+  .goose .neckgrp { transform-origin: 104px 112px; animation: sway 3.4s ease-in-out infinite; }
+  .goose .wing { transform-origin: 70px 104px; animation: flap 5s ease-in-out infinite; }
+  .goose .gfoot { animation: waddle 1.2s ease-in-out infinite; }
+  .goose .gfoot.r { animation-delay: .6s; }
+  .goose .gbody { transform-origin: 85px 140px; }
+  .goose.walking .gbody { animation: waddleBody .32s ease-in-out infinite alternate; }
+  .goose.walking .gfoot { animation-duration: .32s; }
+  .goose.chasing .neckgrp { animation: lunge .5s ease-in-out infinite alternate; }
+  .goose.honk .neckgrp { animation: honk .5s ease-in-out 2; }
+  .goose.honk .beak { transform-origin: 130px 43px; animation: beak .25s ease-in-out 4; }
+  .goose .goutline { stroke: #1C1E1A; }
+  .goose-wrap .say { left: 50%; transform: translate(-30%, 6px) scale(.85); }
+  .goose-wrap .say.show { transform: translate(-30%, 0); }
+
+  @keyframes sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+  @keyframes flap { 0%, 86%, 100% { transform: rotate(0); } 90% { transform: rotate(-16deg); } 94% { transform: rotate(6deg); } }
+  @keyframes waddle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+  @keyframes waddleBody { from { transform: rotate(-3deg) translateY(0); } to { transform: rotate(3deg) translateY(-2px); } }
+  @keyframes lunge { from { transform: rotate(4deg); } to { transform: rotate(14deg) translateX(6px); } }
+  @keyframes honk { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-8px) rotate(-6deg); } }
+  @keyframes beak { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-10deg); } }
+
+  /* ================= responsive / a11y / print ================= */
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; padding: 24px 16px 20px; gap: 26px; }
+    .side { position: static; }
+    .chat { max-height: none; }
+    .cat { left: 6%; }
+  }
+  @media (max-width: 520px) {
+    .slot { grid-template-columns: 10px minmax(0, 1fr) auto minmax(0, 1fr) 28px; }
+    .dur { display: none; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .out-actions { grid-template-columns: 1fr; }
+    .floor::before { left: 16px; right: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+  @media print {
+    body * { visibility: hidden; }
+    .bubble pre, .bubble pre * { visibility: visible; }
+    .bubble pre { position: absolute; left: 0; top: 0; background: none; color: #000; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <header class="top">
+    <div class="brand">
+      <h1 id="logo" aria-label="Розклад">Розклад</h1>
+      <p>Збирайте тижневий розклад і вставляйте його в Telegram одним натисканням.</p>
+    </div>
+    <div class="top-tools">
+      <button class="icon-btn lg" id="undo" type="button" title="Скасувати (Ctrl+Z)" aria-label="Скасувати">↶</button>
+      <button class="icon-btn lg" id="redo" type="button" title="Повернути (Ctrl+Shift+Z)" aria-label="Повернути">↷</button>
+      <button class="icon-btn lg" id="help" type="button" title="Гарячі клавіші (?)" aria-label="Гарячі клавіші">?</button>
+      <button class="icon-btn lg theme-btn" id="theme" type="button" title="Змінити тему" aria-label="Змінити тему">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <g class="sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g>
+          <g class="moon"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ================= editor ================= -->
+  <section class="editor" aria-label="Редактор">
+    <div class="title-row">
+      <select id="titleEmoji" class="emoji-pick" aria-label="Емодзі заголовка">
+        <option>📅</option><option>🗓️</option><option>⏰</option><option>📌</option>
+        <option>✨</option><option>🔥</option><option>📣</option><option>🎓</option>
+        <option>💼</option><option>🏋️</option><option>🎮</option><option>🎨</option>
+      </select>
+      <input id="title" class="title-input" type="text" maxlength="60" aria-label="Заголовок розкладу">
+    </div>
+
+    <div class="toolbar">
+      <span class="label">Шаблони</span>
+      <button class="chip" type="button" data-tpl="work">Робочий тиждень</button>
+      <button class="chip" type="button" data-tpl="full">Усі 7 днів</button>
+      <button class="chip" type="button" data-tpl="clear">Очистити</button>
+      <span class="spacer"></span>
+      <button class="chip" type="button" id="sortAll" title="Впорядкувати слоти за часом">Впорядкувати час</button>
+      <button class="chip" type="button" id="openImport">Вставити текст</button>
+    </div>
+
+    <div id="days" class="days"></div>
+
+    <button id="addDay" class="btn-add" type="button">+ Додати день</button>
+  </section>
+
+  <!-- ================= side ================= -->
+  <aside class="side" aria-label="Результат">
+    <div class="side-head">
+      <h2>Як це виглядатиме</h2>
+    </div>
+
+    <div class="chat">
+      <div class="bubble">
+        <pre id="out"></pre>
+        <div class="bubble-meta" id="meta">
+          <span class="typing">друкує<i></i><i></i><i></i></span>
+          <span class="clock" id="clock">12:00</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="meter-row"><span>Довжина повідомлення</span><span id="chars">0 / 4096</span></div>
+      <div class="meter" id="meter"><i></i></div>
+    </div>
+
+    <div class="out-actions">
+      <button id="copy" class="btn" type="button">Копіювати</button>
+      <button id="share" class="btn ghost" type="button">Поділитися посиланням</button>
+    </div>
+    <div class="exports">
+      <button class="btn ghost small" type="button" data-dl="txt">Зберегти .txt</button>
+      <button class="btn ghost small" type="button" data-dl="md">Зберегти .md</button>
+      <button class="btn ghost small" type="button" data-dl="png">Картинка PNG</button>
+      <button class="btn ghost small" type="button" data-dl="json">Резервна копія</button>
+      <button class="btn ghost small" type="button" id="openJson">Відкрити копію</button>
+      <button class="btn ghost small" type="button" id="print">Друк</button>
+      <input type="file" id="jsonFile" accept="application/json,.json" hidden>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b id="stDays">0</b><span>днів</span></div>
+      <div class="stat"><b id="stSlots">0</b><span>слотів</span></div>
+      <div class="stat"><b id="stHours">0</b><span>годин</span></div>
+      <div class="stat" id="stWarnBox"><b id="stWarn">0</b><span>конфліктів</span></div>
+    </div>
+
+    <details class="panel" open>
+      <summary>Формат тексту</summary>
+      <div class="panel-body">
+        <div class="opt"><span>Маркер слоту</span>
+          <div class="seg" data-fmt="bullet">
+            <button type="button" data-v="•">•</button><button type="button" data-v="–">–</button>
+            <button type="button" data-v="›">›</button><button type="button" data-v="▫️">▫️</button>
+            <button type="button" data-v="🕐">🕐</button>
+          </div>
+        </div>
+        <div class="opt"><span>Між часом</span>
+          <div class="seg" data-fmt="dash">
+            <button type="button" data-v="–">–</button><button type="button" data-v="—">—</button>
+            <button type="button" data-v="-">-</button><button type="button" data-v="до">до</button>
+          </div>
+        </div>
+        <label class="toggle">Лінії-роздільники між днями<input type="checkbox" data-fmt-bool="divider"><span class="switch"></span></label>
+        <label class="toggle">Назви днів великими літерами<input type="checkbox" data-fmt-bool="upperDays"><span class="switch"></span></label>
+        <label class="toggle">Показувати тривалість дня<input type="checkbox" data-fmt-bool="showTotal"><span class="switch"></span></label>
+        <label class="toggle">Блок коду Telegram (```)<input type="checkbox" data-fmt-bool="codeBlock"><span class="switch"></span></label>
+        <div class="opt"><span>Тривалість нового слоту</span>
+          <select id="slotLen">
+            <option value="30">30 хв</option><option value="45">45 хв</option><option value="60">1 год</option>
+            <option value="90">1,5 год</option><option value="120">2 год</option>
+          </select>
+        </div>
+        <div class="opt"><span>Підпис унизу</span>
+          <input type="text" id="footer" maxlength="120" placeholder="Наприклад: записуйтесь в особисті">
+        </div>
+      </div>
+    </details>
+
+    <p class="hint">Блок коду дає моноширинний шрифт і кнопку копіювання в Telegram. Перетягуйте дні за ⋮⋮, щоб змінити порядок.</p>
+  </aside>
+</div>
+
+<!-- ================= floor ================= -->
+<div class="floor" id="floor" aria-hidden="false">
+  <div class="moon"></div>
+
+  <button class="critter cat" id="cat" type="button" aria-label="Котик. Натисніть, щоб погладити">
+    <span class="say" id="catSay">Мур!</span>
+    <span class="zzz">Z</span><span class="zzz">z</span><span class="zzz">z</span>
+    <svg viewBox="0 0 200 150" aria-hidden="true">
+      <ellipse cx="100" cy="144" rx="62" ry="5" fill="var(--shadow)"/>
+      <g class="purr">
+        <path class="tail tail-path" d="M142 120 C 186 116, 190 72, 162 64" fill="none" stroke-width="11" stroke-linecap="round"/>
+        <g class="body">
+          <ellipse class="fur" cx="100" cy="112" rx="56" ry="32"/>
+          <ellipse class="fur cpaw l" cx="78" cy="140" rx="13" ry="6"/>
+          <ellipse class="fur cpaw r" cx="122" cy="140" rx="13" ry="6"/>
+        </g>
+        <g class="head">
+          <path class="fur ear-l" d="M62 62 L64 24 L90 46 Z"/>
+          <path class="fur" d="M138 62 L136 24 L110 46 Z"/>
+          <path d="M68 52 L69 36 L82 47 Z" fill="#E4501E" opacity=".55"/>
+          <ellipse class="fur" cx="100" cy="68" rx="42" ry="35"/>
+          <g class="eyes">
+            <ellipse cx="84" cy="66" rx="7" ry="8" fill="#E9B73A"/>
+            <ellipse cx="116" cy="66" rx="7" ry="8" fill="#E9B73A"/>
+            <ellipse class="pupil" cx="84" cy="67" rx="2.4" ry="6" fill="#1C1E1A"/>
+            <ellipse class="pupil" cx="116" cy="67" rx="2.4" ry="6" fill="#1C1E1A"/>
+          </g>
+          <g class="closed" fill="none" stroke="#E9B73A" stroke-width="2.4" stroke-linecap="round">
+            <path d="M77 67 Q84 72 91 67"/>
+            <path d="M109 67 Q116 72 123 67"/>
+          </g>
+          <path d="M95 80 L105 80 L100 86 Z" fill="#E4501E"/>
+          <path class="whisk" d="M100 86 Q96 92 91 90 M100 86 Q104 92 109 90" fill="none" stroke-width="2" stroke-linecap="round"/>
+          <g class="whisk" stroke-width="1.6" stroke-linecap="round" opacity=".7">
+            <line x1="68" y1="80" x2="50" y2="77"/>
+            <line x1="68" y1="86" x2="50" y2="89"/>
+            <line x1="132" y1="80" x2="150" y2="77"/>
+            <line x1="132" y1="86" x2="150" y2="89"/>
+          </g>
+        </g>
+      </g>
+    </svg>
+  </button>
+
+  <div class="goose-wrap" id="gooseWrap">
+    <span class="say" id="gooseSay">Га-га!</span>
+    <div class="goose-flip">
+      <button class="critter goose" id="goose" type="button" aria-label="Гусь. Натисніть, щоб погоготів">
+        <svg viewBox="0 0 170 150" aria-hidden="true">
+          <ellipse cx="84" cy="144" rx="52" ry="5" fill="var(--shadow)"/>
+          <path class="gfoot" d="M70 136 L66 146 M76 136 L76 146 M82 136 L86 146" stroke="#E4501E" stroke-width="3" stroke-linecap="round"/>
+          <path class="gfoot r" d="M100 136 L96 146 M106 136 L106 146 M112 136 L116 146" stroke="#E4501E" stroke-width="3" stroke-linecap="round"/>
+          <g class="gbody">
+            <path class="goutline" d="M36 102 Q22 92 26 80 Q40 88 46 98 Z" fill="#FAF7EF" stroke-width="2.5" stroke-linejoin="round"/>
+            <ellipse class="goutline" cx="80" cy="112" rx="48" ry="28" fill="#FAF7EF" stroke-width="3"/>
+            <path class="wing goutline" d="M52 106 Q72 84 104 104 Q80 118 52 106 Z" fill="#E9E2CF" stroke-width="2.5" stroke-linejoin="round"/>
+            <g class="neckgrp">
+              <path d="M104 106 Q110 70 114 50" fill="none" stroke="#1C1E1A" stroke-width="24" stroke-linecap="round"/>
+              <path d="M104 106 Q110 70 114 50" fill="none" stroke="#FAF7EF" stroke-width="18" stroke-linecap="round"/>
+              <circle class="goutline" cx="118" cy="40" r="14" fill="#FAF7EF" stroke-width="3"/>
+              <circle cx="122" cy="34" r="2.6" fill="#1C1E1A"/>
+              <circle cx="114" cy="46" r="3" fill="#E4501E" opacity=".4"/>
+              <path class="beak goutline" d="M130 38 L150 44 L130 49 Z" fill="#E9B73A" stroke-width="2" stroke-linejoin="round"/>
+            </g>
+          </g>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<!-- ================= dialogs ================= -->
+<dialog id="importDlg">
+  <form method="dialog">
+    <h3>Вставити готовий текст</h3>
+    <p>Скопіюйте розклад із Telegram і вставте сюди. Кожен день має починатися з кольорового кружка, наприклад 🟢 Понеділок.</p>
+    <textarea id="importText" placeholder="📅 РОЗКЛАД НА ТИЖДЕНЬ&#10;&#10;🟢 Понеділок&#10;• 12:00 – 13:00&#10;• 14:00 – 16:00"></textarea>
+    <p class="err" id="importErr"></p>
+    <div class="dlg-actions">
+      <button class="btn ghost small" value="cancel" type="submit">Скасувати</button>
+      <button class="btn small" id="doImport" type="button">Імпортувати</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="helpDlg">
+  <form method="dialog">
+    <h3>Гарячі клавіші</h3>
+    <p>Працюють будь-де на сторінці.</p>
+    <div class="keys">
+      <span><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span><span>Копіювати розклад</span>
+      <span><kbd>Ctrl</kbd> + <kbd>Z</kbd></span><span>Скасувати дію</span>
+      <span><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></span><span>Повернути дію</span>
+      <span><kbd>Ctrl</kbd> + <kbd>S</kbd></span><span>Зберегти .txt</span>
+      <span><kbd>Alt</kbd> + <kbd>N</kbd></span><span>Додати день</span>
+      <span><kbd>Alt</kbd> + <kbd>T</kbd></span><span>Змінити тему</span>
+      <span><kbd>?</kbd></span><span>Відкрити цю довідку</span>
+    </div>
+    <div class="dlg-actions"><button class="btn small" type="submit">Зрозуміло</button></div>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  /* ================= constants & helpers ================= */
+  const PALETTE = ['🟢', '🟡', '🔴', '🔵', '🟣', '🟠', '⚪', '⚫'];
+  const COLORS = { '🟢': '#5FA86A', '🟡': '#E9B73A', '🔴': '#D9523F', '🔵': '#4C8BD0', '🟣': '#8E6BC4', '🟠': '#E88A3A', '⚪': '#BDB8AA', '⚫': '#3A3D38' };
+  const NAMES = ['Понеділок', 'Вівторок', 'Середа', 'Четвер', "П'ятниця", 'Субота', 'Неділя'];
+  const KEY = 'schedule-v4';
+  const DIVIDER = '───────────────';
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  const uid = () => Math.random().toString(36).slice(2, 9);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const pad = n => String(n).padStart(2, '0');
+  const toMin = t => { if (!t) return NaN; const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+  const endMin = t => (t === '00:00' ? 1440 : toMin(t));
+  const addMin = (t, m) => { const v = ((toMin(t) + m) % 1440 + 1440) % 1440; return pad(Math.floor(v / 60)) + ':' + pad(v % 60); };
+  const normName = s => s.trim().toLowerCase().replace(/[’ʼ`]/g, "'");
+  function fmtDur(min) {
+    const h = Math.floor(min / 60), m = min % 60;
+    if (!h) return `${m} хв`;
+    return m ? `${h} год ${m} хв` : `${h} год`;
+  }
+  const colorFor = e => COLORS[e] || 'var(--sage)';
+
+  /* ================= state ================= */
+  const mkDay = (name, emoji, slots = [], off = false) => ({
+    id: uid(), name, emoji, off,
+    slots: slots.map(([s, e]) => ({ id: uid(), s, e }))
+  });
+
+  function defaults() {
+    return {
+      title: 'Розклад на тиждень',
+      titleEmoji: '📅',
+      slotLen: 60,
+      fmt: { bullet: '•', dash: '–', divider: true, upperDays: false, showTotal: false, codeBlock: true, footer: '' },
+      days: [
+        mkDay('Понеділок', '🟢', [['12:00', '13:00'], ['14:00', '16:00'], ['18:00', '20:00']]),
+        mkDay('Вівторок', '🟡', [['11:00', '12:30'], ['15:00', '17:00'], ['17:00', '19:00']])
+      ]
+    };
+  }
+
+  function normalize(s) {
+    const d = defaults();
+    if (!s || typeof s !== 'object') return d;
+    const out = {
+      title: typeof s.title === 'string' ? s.title : d.title,
+      titleEmoji: s.titleEmoji || d.titleEmoji,
+      slotLen: +s.slotLen || 60,
+      fmt: Object.assign({}, d.fmt, s.fmt || {}),
+      days: Array.isArray(s.days) ? s.days.map(day => ({
+        id: day.id || uid(),
+        name: String(day.name ?? ''),
+        emoji: PALETTE.includes(day.emoji) ? day.emoji : '🟢',
+        off: !!day.off,
+        slots: (day.slots || []).map(sl => Array.isArray(sl)
+          ? { id: uid(), s: sl[0] || '', e: sl[1] || '' }
+          : { id: sl.id || uid(), s: sl.s || '', e: sl.e || '' })
+      })) : d.days
+    };
+    if (typeof s.codeBlock === 'boolean') out.fmt.codeBlock = s.codeBlock; // old format
+    return out;
+  }
+
+  function loadSaved() {
+    try {
+      const raw = localStorage.getItem(KEY) || localStorage.getItem('schedule-v3');
+      return raw ? normalize(JSON.parse(raw)) : null;
+    } catch { return null; }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+  }
+
+  let state = loadSaved() || defaults();
+  let firstRender = true;
+  const fresh = new Set();
+
+  /* ---------- share link in URL ---------- */
+  const b64enc = str => { const b = new TextEncoder().encode(str); let s = ''; b.forEach(x => s += String.fromCharCode(x)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const b64dec = str => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(s, c => c.charCodeAt(0))); };
+  let fromLink = false;
+  if (location.hash.startsWith('#s=')) {
+    try { state = normalize(JSON.parse(b64dec(location.hash.slice(3)))); fromLink = true; } catch {}
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+
+  /* ================= history ================= */
+  let hist = [], hIdx = -1, histTimer = 0;
+  function pushHistory() {
+    clearTimeout(histTimer);
+    const snap = JSON.stringify(state);
+    if (hist[hIdx] === snap) return;
+    hist = hist.slice(0, hIdx + 1);
+    hist.push(snap);
+    if (hist.length > 120) hist.shift();
+    hIdx = hist.length - 1;
+    updateUndoBtns();
+  }
+  const pushHistoryLater = () => { clearTimeout(histTimer); histTimer = setTimeout(pushHistory, 500); };
+  function undo() {
+    pushHistory();
+    if (hIdx <= 0) return;
+    hIdx--; state = JSON.parse(hist[hIdx]); render(); save(); updateUndoBtns();
+    toast('Скасовано');
+  }
+  function redo() {
+    if (hIdx >= hist.length - 1) return;
+    hIdx++; state = JSON.parse(hist[hIdx]); render(); save(); updateUndoBtns();
+    toast('Повернуто');
+  }
+  function updateUndoBtns() {
+    $('#undo').disabled = hIdx <= 0;
+    $('#redo').disabled = hIdx >= hist.length - 1;
+  }
+  function commit() { render(); save(); pushHistory(); }
+
+  /* ================= text building ================= */
+  function dayMinutes(day) {
+    return day.slots.reduce((sum, sl) => {
+      const a = toMin(sl.s), b = endMin(sl.e);
+      return b > a ? sum + (b - a) : sum;
+    }, 0);
+  }
+
+  function buildPlain() {
+    const f = state.fmt, L = [];
+    const title = (state.title.trim() || 'Розклад').toUpperCase();
+    L.push(`${state.titleEmoji} ${title}`);
+    state.days.forEach(d => {
+      L.push(f.divider ? DIVIDER : '');
+      let name = d.name.trim() || 'День';
+      if (f.upperDays) name = name.toUpperCase();
+      let head = `${d.emoji} ${name}`;
+      const mins = dayMinutes(d);
+      if (f.showTotal && !d.off && mins) head += ` (${fmtDur(mins)})`;
+      L.push(head);
+      if (d.off) L.push('💤 Вихідний');
+      else d.slots.forEach(sl => { if (sl.s && sl.e) L.push(`${f.bullet} ${sl.s} ${f.dash} ${sl.e}`); });
+    });
+    if (f.footer.trim()) { L.push(f.divider ? DIVIDER : ''); L.push(f.footer.trim()); }
+    return L.join('\n');
+  }
+  const buildText = () => state.fmt.codeBlock ? '```\n' + buildPlain() + '\n```' : buildPlain();
+
+  /* ================= validation ================= */
+  function analyze(day) {
+    const res = {};
+    const valid = [];
+    day.slots.forEach(sl => {
+      const a = toMin(sl.s), b = endMin(sl.e);
+      if (!sl.s || !sl.e) res[sl.id] = { cls: 'bad', msg: 'Вкажіть час' };
+      else if (b <= a) res[sl.id] = { cls: 'bad', msg: 'Кінець раніше за початок' };
+      else { res[sl.id] = { cls: '', dur: b - a }; valid.push({ id: sl.id, a, b }); }
+    });
+    valid.sort((x, y) => x.a - y.a);
+    for (let i = 1; i < valid.length; i++) {
+      if (valid[i].a < valid[i - 1].b) {
+        res[valid[i].id].cls = 'warn'; res[valid[i].id].msg = 'Перетинається з іншим слотом';
+        res[valid[i - 1].id].cls = 'warn'; res[valid[i - 1].id].msg = 'Перетинається з іншим слотом';
+      }
+    }
+    return res;
+  }
+
+  /* ================= rendering ================= */
+  const todayName = normName(NAMES[(new Date().getDay() + 6) % 7]);
+
+  function dayHTML(day, di) {
+    const isToday = normName(day.name) === todayName;
+    const cls = ['day'];
+    if (firstRender) cls.push('load');
+    else if (fresh.has(day.id)) cls.push('enter');
+    if (day.off) cls.push('is-off');
+    const n = state.days.length;
+    return `
+    <article class="${cls.join(' ')}" data-flip="${day.id}" data-di="${di}" style="--dot:${colorFor(day.emoji)};--i:${di}">
+      <div class="day-head">
+        <button class="grip" type="button" data-key="grip-${day.id}" title="Перетягніть, щоб змінити порядок" aria-label="Перетягнути день">⋮⋮</button>
+        <input class="day-name" data-f="name" data-di="${di}" data-key="name-${day.id}" value="${esc(day.name)}" aria-label="Назва дня">
+        ${isToday ? '<span class="today"><i></i>сьогодні</span>' : ''}
+        <span class="day-total" data-total="${di}"></span>
+      </div>
+      <div class="day-tools">
+        <div class="swatches" role="group" aria-label="Колір дня">
+          ${PALETTE.map(e => `<button class="swatch" type="button" data-act="emoji" data-di="${di}" data-e="${e}" data-key="sw-${day.id}-${e}" aria-pressed="${e === day.emoji}">${e}</button>`).join('')}
+        </div>
+        <div class="tool-btns">
+          <button class="icon-btn sm" type="button" data-act="up" data-di="${di}" data-key="up-${day.id}" title="Вище" aria-label="Перемістити вище" ${di === 0 ? 'disabled' : ''}>↑</button>
+          <button class="icon-btn sm" type="button" data-act="down" data-di="${di}" data-key="down-${day.id}" title="Нижче" aria-label="Перемістити нижче" ${di === n - 1 ? 'disabled' : ''}>↓</button>
+          <button class="icon-btn sm" type="button" data-act="dup" data-di="${di}" data-key="dup-${day.id}" title="Дублювати день" aria-label="Дублювати день">⧉</button>
+          <button class="icon-btn sm" type="button" data-act="all" data-di="${di}" data-key="all-${day.id}" title="Скопіювати слоти в усі дні" aria-label="Скопіювати слоти в усі дні" ${day.off ? 'disabled' : ''}>⇶</button>
+          <button class="icon-btn sm" type="button" data-act="off" data-di="${di}" data-key="off-${day.id}" title="Вихідний" aria-label="Вихідний день" aria-pressed="${day.off}">💤</button>
+          <button class="icon-btn sm danger" type="button" data-act="del-day" data-di="${di}" data-key="del-${day.id}" title="Видалити день" aria-label="Видалити день">✕</button>
+        </div>
+      </div>
+      ${day.off
+        ? `<p class="off-note">Вихідний. У розкладі з'явиться рядок «💤 Вихідний».</p>`
+        : `<div class="slots">${day.slots.map((sl, si) => slotHTML(sl, di, si)).join('')}</div>
+           <button class="add-slot" type="button" data-act="add-slot" data-di="${di}" data-key="add-${day.id}">+ Додати слот</button>`}
+    </article>`;
+  }
+
+  function slotHTML(sl, di, si) {
+    return `
+    <div class="slot ${fresh.has(sl.id) ? 'enter' : ''}" data-flip="${sl.id}" data-sid="${sl.id}">
+      <span class="bullet"></span>
+      <input class="time" type="time" value="${sl.s}" data-f="s" data-di="${di}" data-si="${si}" data-key="s-${sl.id}" aria-label="Початок">
+      <span class="sep">–</span>
+      <input class="time" type="time" value="${sl.e}" data-f="e" data-di="${di}" data-si="${si}" data-key="e-${sl.id}" aria-label="Кінець">
+      <span class="dur"></span>
+      <button class="icon-btn sm danger" type="button" data-act="del-slot" data-di="${di}" data-si="${si}" data-key="dels-${sl.id}" aria-label="Видалити слот">✕</button>
+    </div>`;
+  }
+
+  function render() {
+    const daysEl = $('#days');
+    // FLIP: first
+    const before = new Map();
+    daysEl.querySelectorAll('[data-flip]').forEach(el => before.set(el.dataset.flip, el.getBoundingClientRect()));
+    const focusKey = document.activeElement?.dataset?.key;
+
+    daysEl.innerHTML = state.days.length
+      ? state.days.map(dayHTML).join('')
+      : `<div class="empty"><strong>Поки що жодного дня</strong>Додайте день або оберіть шаблон вище.</div>`;
+
+    // FLIP: last, invert, play
+    if (!reduced && !firstRender) {
+      daysEl.querySelectorAll('[data-flip]').forEach(el => {
+        const r0 = before.get(el.dataset.flip);
+        if (!r0) return;
+        const r1 = el.getBoundingClientRect();
+        const dy = r0.top - r1.top;
+        if (Math.abs(dy) > 1) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.9,.3,1.15)' });
+      });
+    }
+
+    if (focusKey) daysEl.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
+
+    // controls outside days
+    $('#title').value = state.title;
+    $('#titleEmoji').value = state.titleEmoji;
+    $('#footer').value = state.fmt.footer;
+    $('#slotLen').value = String(state.slotLen);
+    $$('[data-fmt]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state.fmt[seg.dataset.fmt])));
+    $$('[data-fmt-bool]').forEach(cb => cb.checked = !!state.fmt[cb.dataset.fmtBool]);
+
+    fresh.clear();
+    firstRender = false;
+    updateLive();
+  }
+
+  /* ---------- live parts: preview, validation, stats ---------- */
+  let prevLines = [];
+  let typingTimer = 0;
+  const prevStats = {};
+
+  function updateLive(typing = false) {
+    // preview
+    const text = buildText();
+    const lines = text.split('\n');
+    const out = $('#out');
+    out.classList.toggle('plain', !state.fmt.codeBlock);
+    out.innerHTML = '';
+    lines.forEach((l, i) => {
+      const span = document.createElement('span');
+      span.className = 'ln' + (prevLines.length && prevLines[i] !== l ? ' flash' : '');
+      span.textContent = l || ' ';
+      out.appendChild(span);
+    });
+    prevLines = lines;
+
+    if (typing) {
+      const meta = $('#meta');
+      meta.classList.add('is-typing');
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(() => meta.classList.remove('is-typing'), 800);
+    }
+
+    // length meter
+    const len = text.length;
+    $('#chars').textContent = `${len} / 4096`;
+    const meter = $('#meter');
+    meter.querySelector('i').style.width = Math.min(100, len / 40.96) + '%';
+    meter.classList.toggle('hot', len > 3500 && len <= 4096);
+    meter.classList.toggle('over', len > 4096);
+
+    // per-day validation
+    let slots = 0, minutes = 0, conflicts = 0;
+    state.days.forEach((day, di) => {
+      const info = analyze(day);
+      const total = $(`[data-total="${di}"]`);
+      const mins = dayMinutes(day);
+      if (total) total.textContent = day.off ? 'вихідний' : (mins ? fmtDur(mins) : '');
+      if (!day.off) {
+        slots += day.slots.length;
+        minutes += mins;
+      }
+      day.slots.forEach(sl => {
+        const row = document.querySelector(`[data-sid="${sl.id}"]`);
+        const r = info[sl.id];
+        if (!day.off && r.cls) conflicts++;
+        if (!row) return;
+        row.classList.toggle('bad', r.cls === 'bad');
+        row.classList.toggle('warn', r.cls === 'warn');
+        row.title = r.msg || '';
+        row.querySelector('.dur').textContent = r.dur ? fmtDur(r.dur).replace(' год', 'г').replace(' хв', 'хв') : '';
+      });
+    });
+
+    setStat('stDays', state.days.length);
+    setStat('stSlots', slots);
+    setStat('stHours', Math.round(minutes / 6) / 10);
+    setStat('stWarn', conflicts);
+    $('#stWarnBox').classList.toggle('alert', conflicts > 0);
+  }
+
+  function setStat(id, val) {
+    const el = $('#' + id);
+    const target = +val;
+    const from = prevStats[id] ?? 0;
+    prevStats[id] = target;
+    if (from === target) { el.textContent = String(target).replace('.', ','); return; }
+    el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+    if (reduced) { el.textContent = String(target).replace('.', ','); return; }
+    const t0 = performance.now(), dur = 450;
+    const isFloat = !Number.isInteger(target) || !Number.isInteger(from);
+    (function step(t) {
+      const k = Math.min(1, (t - t0) / dur);
+      const e = 1 - Math.pow(1 - k, 3);
+      const v = from + (target - from) * e;
+      el.textContent = (isFloat ? (Math.round(v * 10) / 10) : Math.round(v)).toString().replace('.', ',');
+      if (k < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+
+  /* ================= leave animation helper ================= */
+  function animateOut(el, done) {
+    if (!el || reduced) return done();
+    el.classList.add('leaving');
+    let called = false;
+    const fin = () => { if (!called) { called = true; done(); } };
+    el.addEventListener('animationend', fin, { once: true });
+    setTimeout(fin, 300);
+  }
+
+  /* ================= editor events ================= */
+  const daysEl = $('#days');
+
+  daysEl.addEventListener('click', e => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const di = +btn.dataset.di;
+    const day = state.days[di];
+    switch (btn.dataset.act) {
+      case 'emoji':
+        day.emoji = btn.dataset.e; commit(); break;
+      case 'add-slot': {
+        const last = day.slots[day.slots.length - 1];
+        const s = last && last.e ? last.e : '12:00';
+        const sl = { id: uid(), s, e: addMin(s, state.slotLen) };
+        day.slots.push(sl); fresh.add(sl.id); commit();
+        document.querySelector(`[data-key="s-${sl.id}"]`)?.focus({ preventScroll: true });
+        break;
+      }
+      case 'del-slot': {
+        const si = +btn.dataset.si;
+        animateOut(btn.closest('.slot'), () => { day.slots.splice(si, 1); commit(); });
+        break;
+      }
+      case 'del-day': {
+        const removed = JSON.parse(JSON.stringify(day));
+        animateOut(btn.closest('.day'), () => {
+          state.days.splice(di, 1); commit();
+          toast(`«${removed.name || 'День'}» видалено`, { label: 'Повернути', fn: undo });
+        });
+        break;
+      }
+      case 'up': if (di > 0) { [state.days[di - 1], state.days[di]] = [state.days[di], state.days[di - 1]]; commit(); } break;
+      case 'down': if (di < state.days.length - 1) { [state.days[di + 1], state.days[di]] = [state.days[di], state.days[di + 1]]; commit(); } break;
+      case 'dup': {
+        const copy = { id: uid(), name: day.name, emoji: PALETTE[(PALETTE.indexOf(day.emoji) + 1) % PALETTE.length], off: day.off, slots: day.slots.map(s => ({ id: uid(), s: s.s, e: s.e })) };
+        state.days.splice(di + 1, 0, copy); fresh.add(copy.id); commit();
+        toast('День продубльовано');
+        break;
+      }
+      case 'all': {
+        let count = 0;
+        state.days.forEach((d, i) => {
+          if (i === di || d.off) return;
+          d.slots = day.slots.map(s => { const n = { id: uid(), s: s.s, e: s.e }; fresh.add(n.id); return n; });
+          count++;
+        });
+        commit();
+        toast(count ? `Слоти скопійовано в ${count} ${plural(count, 'день', 'дні', 'днів')}` : 'Немає інших робочих днів', count ? { label: 'Скасувати', fn: undo } : null);
+        break;
+      }
+      case 'off': day.off = !day.off; commit(); break;
+    }
+  });
+
+  daysEl.addEventListener('input', e => {
+    const el = e.target, f = el.dataset.f;
+    if (!f) return;
+    const day = state.days[+el.dataset.di];
+    if (f === 'name') day.name = el.value;
+    else day.slots[+el.dataset.si][f] = el.value;
+    updateLive(true); save(); pushHistoryLater();
+  });
+  // re-render on name blur so "today" badge updates
+  daysEl.addEventListener('focusout', e => {
+    if (e.target.dataset.f === 'name') setTimeout(() => { if (!daysEl.contains(document.activeElement) || document.activeElement.dataset.f !== 'name') render(); }, 0);
+  });
+
+  /* ---------- drag & drop ---------- */
+  let dragDi = null;
+  daysEl.addEventListener('pointerdown', e => {
+    const grip = e.target.closest('.grip');
+    if (grip) grip.closest('.day').draggable = true;
+  });
+  daysEl.addEventListener('dragstart', e => {
+    const day = e.target.closest('.day');
+    if (!day) return;
+    dragDi = +day.dataset.di;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(dragDi));
+    requestAnimationFrame(() => day.classList.add('dragging'));
+  });
+  const clearDrop = () => daysEl.querySelectorAll('.drop-before,.drop-after').forEach(d => d.classList.remove('drop-before', 'drop-after'));
+  daysEl.addEventListener('dragover', e => {
+    if (dragDi === null) return;
+    e.preventDefault();
+    const day = e.target.closest('.day');
+    clearDrop();
+    if (!day) return;
+    const r = day.getBoundingClientRect();
+    day.classList.add(e.clientY < r.top + r.height / 2 ? 'drop-before' : 'drop-after');
+  });
+  daysEl.addEventListener('drop', e => {
+    e.preventDefault();
+    const day = e.target.closest('.day');
+    if (dragDi === null || !day) return;
+    let to = +day.dataset.di;
+    if (day.classList.contains('drop-after')) to++;
+    clearDrop();
+    const [moved] = state.days.splice(dragDi, 1);
+    if (dragDi < to) to--;
+    state.days.splice(to, 0, moved);
+    dragDi = null;
+    commit();
+  });
+  daysEl.addEventListener('dragend', e => {
+    clearDrop();
+    const day = e.target.closest('.day');
+    if (day) { day.classList.remove('dragging'); day.draggable = false; }
+    dragDi = null;
+  });
+
+  /* ---------- top controls ---------- */
+  $('#title').addEventListener('input', e => { state.title = e.target.value; updateLive(true); save(); pushHistoryLater(); });
+  $('#titleEmoji').addEventListener('change', e => { state.titleEmoji = e.target.value; commit(); });
+  $('#footer').addEventListener('input', e => { state.fmt.footer = e.target.value; updateLive(true); save(); pushHistoryLater(); });
+  $('#slotLen').addEventListener('change', e => { state.slotLen = +e.target.value; save(); pushHistory(); });
+
+  $$('[data-fmt]').forEach(seg => seg.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    state.fmt[seg.dataset.fmt] = b.dataset.v;
+    commit();
+  }));
+  $$('[data-fmt-bool]').forEach(cb => cb.addEventListener('change', () => {
+    state.fmt[cb.dataset.fmtBool] = cb.checked;
+    commit();
+  }));
+
+  function addDay() {
+    const i = state.days.length;
+    const used = new Set(state.days.map(d => normName(d.name)));
+    const name = NAMES.find(n => !used.has(normName(n))) || NAMES[i % 7];
+    const d = mkDay(name, PALETTE[i % PALETTE.length], [['12:00', addMin('12:00', state.slotLen)]]);
+    state.days.push(d); fresh.add(d.id); commit();
+    requestAnimationFrame(() => document.querySelector(`[data-flip="${d.id}"]`)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' }));
+  }
+  $('#addDay').addEventListener('click', addDay);
+
+  /* ---------- templates ---------- */
+  $$('[data-tpl]').forEach(b => b.addEventListener('click', () => {
+    const t = b.dataset.tpl;
+    if (t === 'clear') {
+      if (!state.days.length) return;
+      state.days = [];
+      commit();
+      toast('Розклад очищено', { label: 'Повернути', fn: undo });
+      return;
+    }
+    if (t === 'work') {
+      state.days = NAMES.map((n, i) => i < 5
+        ? mkDay(n, PALETTE[i], [['09:00', '13:00'], ['14:00', '18:00']])
+        : mkDay(n, '⚪', [], true));
+    } else {
+      state.days = NAMES.map((n, i) => mkDay(n, PALETTE[i], [['10:00', '12:00'], ['14:00', '16:00']]));
+    }
+    state.days.forEach(d => fresh.add(d.id));
+    commit();
+    toast('Шаблон застосовано', { label: 'Скасувати', fn: undo });
+  }));
+
+  $('#sortAll').addEventListener('click', () => {
+    state.days.forEach(d => d.slots.sort((a, b) => (toMin(a.s) || 0) - (toMin(b.s) || 0)));
+    commit();
+    toast('Слоти впорядковано за часом');
+  });
+
+  /* ================= output actions ================= */
+  async function copyOut(btn = $('#copy')) {
+    const text = buildText();
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = Object.assign(document.createElement('textarea'), { value: text });
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    const r = btn.getBoundingClientRect();
+    confetti(r.left + r.width / 2, r.top + r.height / 2);
+    btn.textContent = 'Скопійовано ✓';
+    btn.classList.add('done');
+    clearTimeout(btn._t);
+    btn._t = setTimeout(() => { btn.textContent = 'Копіювати'; btn.classList.remove('done'); }, 1600);
+    catSay('Мур!');
+  }
+  $('#copy').addEventListener('click', e => copyOut(e.currentTarget));
+
+  $('#share').addEventListener('click', async () => {
+    const url = location.origin + location.pathname + '#s=' + b64enc(JSON.stringify(state));
+    try { await navigator.clipboard.writeText(url); toast('Посилання скопійовано'); }
+    catch { prompt('Скопіюйте посилання:', url); }
+  });
+
+  function saveBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function download(kind) {
+    if (kind === 'txt') saveBlob(new Blob([buildText()], { type: 'text/plain;charset=utf-8' }), 'rozklad.txt');
+    if (kind === 'md') saveBlob(new Blob(['```\n' + buildPlain() + '\n```\n'], { type: 'text/markdown;charset=utf-8' }), 'rozklad.md');
+    if (kind === 'json') saveBlob(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), 'rozklad-backup.json');
+    if (kind === 'png') await exportPng();
+    toast(kind === 'png' ? 'Картинку збережено' : 'Файл збережено');
+  }
+  $$('[data-dl]').forEach(b => b.addEventListener('click', () => download(b.dataset.dl)));
+  $('#print').addEventListener('click', () => window.print());
+
+  async function exportPng() {
+    try { await document.fonts.ready; } catch {}
+    const cs = getComputedStyle(document.documentElement);
+    const v = n => cs.getPropertyValue(n).trim();
+    const lines = buildPlain().split('\n');
+    const scale = 2, pad = 44, lh = 34, fs = 21;
+    const c = document.createElement('canvas');
+    const ctx = c.getContext('2d');
+    ctx.font = `500 ${fs}px "IBM Plex Mono", monospace`;
+    const maxW = Math.max(...lines.map(l => ctx.measureText(l).width));
+    const W = Math.ceil(Math.max(520, maxW + pad * 2 + 40));
+    const H = Math.ceil(lines.length * lh + pad * 2 + 40);
+    c.width = W * scale; c.height = H * scale;
+    ctx.scale(scale, scale);
+    ctx.fillStyle = v('--tg-bg'); ctx.fillRect(0, 0, W, H);
+    const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+    ctx.fillStyle = v('--tg-bubble'); rr(20, 20, W - 40, H - 40, 18); ctx.fill();
+    ctx.fillStyle = v('--code-bg'); rr(32, 32, W - 64, H - 64, 12); ctx.fill();
+    ctx.fillStyle = v('--code-fg');
+    ctx.font = `500 ${fs}px "IBM Plex Mono", monospace`;
+    ctx.textBaseline = 'top';
+    lines.forEach((l, i) => ctx.fillText(l, pad + 8, pad + 14 + i * lh));
+    await new Promise(res => c.toBlob(b => { saveBlob(b, 'rozklad.png'); res(); }, 'image/png'));
+  }
+
+  /* ---------- import JSON ---------- */
+  $('#openJson').addEventListener('click', () => $('#jsonFile').click());
+  $('#jsonFile').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      state = normalize(JSON.parse(await file.text()));
+      state.days.forEach(d => fresh.add(d.id));
+      commit();
+      toast('Резервну копію відкрито', { label: 'Скасувати', fn: undo });
+    } catch {
+      toast('Цей файл не схожий на резервну копію розкладу');
+    }
+    e.target.value = '';
+  });
+
+  /* ---------- import text ---------- */
+  const importDlg = $('#importDlg');
+  $('#openImport').addEventListener('click', () => { $('#importErr').textContent = ''; importDlg.showModal(); $('#importText').focus(); });
+  $('#doImport').addEventListener('click', () => {
+    const res = parseText($('#importText').value);
+    if (!res.days.length) {
+      $('#importErr').textContent = 'Не знайшов жодного дня. Перевірте, що кожен день починається з кольорового кружка.';
+      return;
+    }
+    state.title = res.title || state.title;
+    state.titleEmoji = res.titleEmoji || state.titleEmoji;
+    state.days = res.days;
+    state.fmt.footer = res.footer;
+    state.days.forEach(d => fresh.add(d.id));
+    importDlg.close();
+    commit();
+    toast(`Імпортовано ${res.days.length} ${plural(res.days.length, 'день', 'дні', 'днів')}`, { label: 'Скасувати', fn: undo });
+  });
+
+  function niceCase(s) {
+    s = s.trim();
+    if (s && s === s.toUpperCase() && s !== s.toLowerCase()) return s.charAt(0) + s.slice(1).toLowerCase();
+    return s;
+  }
+
+  function parseText(raw) {
+    const lines = raw.replace(/```/g, '').split(/\r?\n/).map(l => l.trim());
+    const timeRe = /(\d{1,2})[:.](\d{2})\s*(?:–|—|-|до|to)\s*(\d{1,2})[:.](\d{2})/i;
+    const divRe = /^[─━—\-_=~·.]{3,}$/;
+    const dayRe = new RegExp('^(' + PALETTE.join('|') + ')\\uFE0F?\\s*(.+)$', 'u');
+    const res = { title: '', titleEmoji: '', days: [], footer: '' };
+    let cur = null, gotTitle = false, tail = [];
+    for (const l of lines) {
+      if (!l || divRe.test(l)) continue;
+      const tm = l.match(timeRe);
+      if (tm && cur) {
+        cur.slots.push({ id: uid(), s: pad(tm[1]) + ':' + tm[2], e: pad(tm[3]) + ':' + tm[4] });
+        tail = []; continue;
+      }
+      const dm = l.match(dayRe);
+      if (dm) {
+        cur = { id: uid(), emoji: dm[1], name: niceCase(dm[2].replace(/\s*\(.*\)\s*$/, '')), off: false, slots: [] };
+        res.days.push(cur); tail = []; continue;
+      }
+      if (cur && /вихідн/i.test(l)) { cur.off = true; continue; }
+      if (!gotTitle && !cur) {
+        const em = l.match(/^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u);
+        if (em) { res.titleEmoji = em[1]; res.title = niceCase(em[2]); }
+        else res.title = niceCase(l);
+        gotTitle = true; continue;
+      }
+      if (cur) tail.push(l);
+    }
+    res.footer = tail.join(' ');
+    return res;
+  }
+
+  /* ================= toasts ================= */
+  function toast(msg, action) {
+    const box = $('#toasts');
+    while (box.children.length > 2) box.firstChild.remove();
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.innerHTML = `<span>${esc(msg)}</span>`;
+    if (action) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = action.label;
+      b.onclick = () => { action.fn(); hide(); };
+      t.appendChild(b);
+    }
+    box.appendChild(t);
+    const hide = () => { t.classList.add('out'); setTimeout(() => t.remove(), 260); };
+    setTimeout(hide, action ? 5000 : 2200);
+  }
+
+  function plural(n, one, few, many) {
+    const m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return one;
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+    return many;
+  }
+
+  /* ================= fx ================= */
+  function confetti(x, y) {
+    if (reduced) return;
+    const colors = Object.values(COLORS).concat(['#E4501E', '#7E9373']);
+    for (let i = 0; i < 34; i++) {
+      const p = document.createElement('div');
+      p.className = 'confetti';
+      p.style.left = x + 'px'; p.style.top = y + 'px';
+      p.style.background = colors[i % colors.length];
+      document.body.appendChild(p);
+      const ang = Math.random() * Math.PI * 2;
+      const sp = 80 + Math.random() * 160;
+      const dx = Math.cos(ang) * sp, dy = Math.sin(ang) * sp - 120;
+      const rot = (Math.random() * 720 - 360) + 'deg';
+      p.animate([
+        { transform: 'translate(-50%,-50%) rotate(0)', opacity: 1 },
+        { transform: `translate(${dx}px, ${dy}px) rotate(${rot})`, opacity: 1, offset: .55 },
+        { transform: `translate(${dx * 1.2}px, ${dy + 260}px) rotate(${rot})`, opacity: 0 }
+      ], { duration: 1100 + Math.random() * 500, easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => p.remove();
+    }
+  }
+
+  // ripple on buttons
+  document.addEventListener('pointerdown', e => {
+    if (reduced) return;
+    const b = e.target.closest('.btn, .chip, .btn-add, .icon-btn');
+    if (!b) return;
+    const r = b.getBoundingClientRect();
+    const size = Math.max(r.width, r.height) * 2.2;
+    const s = document.createElement('span');
+    s.className = 'ripple';
+    s.style.width = s.style.height = size + 'px';
+    s.style.left = (e.clientX - r.left - size / 2) + 'px';
+    s.style.top = (e.clientY - r.top - size / 2) + 'px';
+    b.appendChild(s);
+    setTimeout(() => s.remove(), 600);
+  });
+
+  // paw prints on empty background
+  document.addEventListener('click', e => {
+    if (reduced) return;
+    if (e.target.closest('button, input, select, textarea, label, a, .day, .chat, details, dialog, .stat, .toast, h1')) return;
+    const p = document.createElement('span');
+    p.className = 'paw';
+    p.textContent = '🐾';
+    p.style.left = e.pageX + 'px';
+    p.style.top = e.pageY + 'px';
+    p.style.setProperty('--r', (Math.random() * 60 - 30) + 'deg');
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 1700);
+  });
+
+  // logo letters
+  const logo = $('#logo');
+  logo.innerHTML = [...'Розклад'].map((c, i) => `<span class="ch" style="--i:${i}" aria-hidden="true">${c}</span>`).join('') +
+    `<span class="ch dot" style="--i:7" aria-hidden="true">.</span>`;
+
+  // clock in bubble
+  const tick = () => { const d = new Date(); $('#clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  tick(); setInterval(tick, 15000);
+
+  /* ================= theme ================= */
+  function setTheme(t, origin) {
+    const apply = () => {
+      document.documentElement.dataset.theme = t;
+      try { localStorage.setItem('schedule-theme', t); } catch {}
+      updateSleep();
+    };
+    if (!document.startViewTransition || reduced || !origin) return apply();
+    const r = Math.hypot(Math.max(origin.x, innerWidth - origin.x), Math.max(origin.y, innerHeight - origin.y));
+    const vt = document.startViewTransition(apply);
+    vt.ready.then(() => {
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${origin.x}px ${origin.y}px)`, `circle(${r}px at ${origin.x}px ${origin.y}px)`] },
+        { duration: 650, easing: 'cubic-bezier(.6,0,.2,1)', pseudoElement: '::view-transition-new(root)' }
+      );
+    }).catch(() => {});
+  }
+  const toggleTheme = origin => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', origin);
+  $('#theme').addEventListener('click', e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    toggleTheme({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  });
+
+  /* ================= stars ================= */
+  const floor = $('#floor');
+  for (let i = 0; i < 22; i++) {
+    const s = document.createElement('span');
+    s.className = 'star';
+    s.style.left = (Math.random() * 96 + 2) + '%';
+    s.style.top = (Math.random() * 55 + 4) + '%';
+    s.style.animationDelay = (Math.random() * 3) + 's';
+    if (Math.random() > .7) s.style.width = s.style.height = '4px';
+    floor.appendChild(s);
+  }
+
+  /* ================= cat ================= */
+  const cat = $('#cat');
+  const pupils = cat.querySelectorAll('.pupil');
+  let ptr = null, lastMove = performance.now();
+
+  function catSay(text) {
+    const say = $('#catSay');
+    say.textContent = text;
+    say.classList.add('show');
+    clearTimeout(say._t);
+    say._t = setTimeout(() => say.classList.remove('show'), 1300);
+  }
+
+  function catLook() {
+    if (!ptr) return;
+    const r = cat.getBoundingClientRect();
+    const cx = r.left + r.width * .5, cy = r.top + r.height * .45;
+    const dx = ptr.x - cx, dy = ptr.y - cy;
+    const dist = Math.hypot(dx, dy);
+    const ang = Math.atan2(dy, dx), k = Math.min(1, dist / 260);
+    const px = Math.cos(ang) * 2.4 * k, py = Math.sin(ang) * 2.2 * k;
+    pupils.forEach(p => p.style.transform = `translate(${px}px, ${py}px)`);
+    cat.classList.toggle('alert', dist < 140);
+    return dist;
+  }
+
+  function updateSleep() {
+    let dist = Infinity;
+    if (ptr) {
+      const r = cat.getBoundingClientRect();
+      dist = Math.hypot(ptr.x - (r.left + r.width / 2), ptr.y - (r.top + r.height / 2));
+    }
+    const night = document.documentElement.dataset.theme === 'dark';
+    const idle = performance.now() - lastMove > 25000;
+    const wasAsleep = cat.classList.contains('sleep');
+    const sleep = (night || idle) && dist > 170;
+    cat.classList.toggle('sleep', sleep);
+    if (wasAsleep && !sleep) catSay('Мяу?');
+  }
+  setInterval(updateSleep, 1000);
+
+  cat.addEventListener('click', () => {
+    lastMove = performance.now();
+    cat.classList.remove('sleep');
+    catSay(['Мур!', 'Мяу!', 'Мрр…', 'Ще!'][Math.floor(Math.random() * 4)]);
+    if (reduced) return;
+    for (let i = 0; i < 6; i++) {
+      const h = document.createElement('span');
+      h.className = 'heart';
+      h.textContent = '❤';
+      h.style.left = (70 + Math.random() * 60) + 'px';
+      h.style.top = (40 + Math.random() * 20) + 'px';
+      h.style.setProperty('--dx1', (Math.random() * 20 - 10) + 'px');
+      h.style.setProperty('--dx2', (Math.random() * 60 - 30) + 'px');
+      h.style.animationDelay = (i * 80) + 'ms';
+      cat.appendChild(h);
+      setTimeout(() => h.remove(), 1500 + i * 80);
+    }
+  });
+
+  /* ================= goose ================= */
+  const goose = $('#goose');
+  const gWrap = $('#gooseWrap');
+  const gFlip = gWrap.querySelector('.goose-flip');
+  const gSay = $('#gooseSay');
+  let gx = Math.max(0, floor.clientWidth * .62), gTarget = gx, gDir = 1, nextWander = 0, lastHiss = 0;
+
+  function gooseSay(text, ms = 1300) {
+    gSay.textContent = text;
+    gSay.classList.add('show');
+    clearTimeout(gSay._t);
+    gSay._t = setTimeout(() => gSay.classList.remove('show'), ms);
+  }
+  function honk() {
+    goose.classList.remove('honk'); void goose.offsetWidth; goose.classList.add('honk');
+    gooseSay(['Га-га!', 'Гоооо!', 'Га-га-га!'][Math.floor(Math.random() * 3)]);
+    clearTimeout(goose._t);
+    goose._t = setTimeout(() => goose.classList.remove('honk'), 1100);
+  }
+  goose.addEventListener('click', honk);
+  setInterval(() => { if (Math.random() < .35 && !document.hidden) honk(); }, 9000);
+
+  function gooseLoop(t) {
+    const W = Math.max(0, floor.clientWidth - 170);
+    let speed = 1.1, chasing = false;
+    if (ptr) {
+      const r = floor.getBoundingClientRect();
+      const dy = ptr.y - (r.top + r.height - 90);
+      if (Math.abs(dy) < 230 && ptr.x > r.left - 40 && ptr.x < r.right + 40) {
+        gTarget = clamp(ptr.x - r.left - 110, 0, W);
+        chasing = Math.abs(dy) < 120;
+        speed = chasing ? 3.2 : 1.8;
+        if (chasing && Math.abs(gTarget - gx) < 30 && t - lastHiss > 3500) { lastHiss = t; gooseSay('Ш-ш-ш!'); }
+      }
+    }
+    if (!chasing && (!ptr || t > nextWander) && t > nextWander) {
+      gTarget = Math.random() * W;
+      nextWander = t + 4000 + Math.random() * 5000;
+    }
+    gTarget = clamp(gTarget, 0, W);
+    gx = clamp(gx, 0, W);
+    const d = gTarget - gx;
+    if (Math.abs(d) > 3) {
+      gx += Math.sign(d) * Math.min(speed, Math.abs(d));
+      gDir = Math.sign(d);
+      goose.classList.add('walking');
+    } else goose.classList.remove('walking');
+    goose.classList.toggle('chasing', chasing && Math.abs(d) > 3);
+    gWrap.style.transform = `translateX(${gx}px)`;
+    gFlip.style.transform = `scaleX(${gDir})`;
+    requestAnimationFrame(gooseLoop);
+  }
+  if (!reduced) requestAnimationFrame(gooseLoop);
+  else gWrap.style.transform = `translateX(${gx}px)`;
+
+  /* ================= pointer tracking ================= */
+  let raf = 0;
+  document.addEventListener('pointermove', e => {
+    ptr = { x: e.clientX, y: e.clientY };
+    lastMove = performance.now();
+    if (raf) return;
+    raf = requestAnimationFrame(() => { raf = 0; catLook(); updateSleep(); });
+  });
+  document.documentElement.addEventListener('pointerleave', () => {
+    ptr = null;
+    pupils.forEach(p => p.style.transform = '');
+    cat.classList.remove('alert');
+  });
+
+  /* ================= keyboard ================= */
+  const helpDlg = $('#helpDlg');
+  $('#help').addEventListener('click', () => helpDlg.showModal());
+  $('#undo').addEventListener('click', undo);
+  $('#redo').addEventListener('click', redo);
+
+  document.addEventListener('keydown', e => {
+    const mod = e.ctrlKey || e.metaKey;
+    const typing = e.target.matches('input[type="text"], textarea, input:not([type])');
+    if (document.querySelector('dialog[open]') && !(mod && e.code === 'Enter')) return;
+    if (mod && e.code === 'KeyZ' && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+    else if (mod && e.code === 'KeyY' && !typing) { e.preventDefault(); redo(); }
+    else if (mod && e.code === 'Enter') { e.preventDefault(); copyOut(); }
+    else if (mod && e.code === 'KeyS') { e.preventDefault(); download('txt'); }
+    else if (e.altKey && e.code === 'KeyN') { e.preventDefault(); addDay(); }
+    else if (e.altKey && e.code === 'KeyT') {
+      e.preventDefault();
+      const r = $('#theme').getBoundingClientRect();
+      toggleTheme({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    }
+    else if (!typing && !mod && (e.key === '?' || (e.shiftKey && e.code === 'Slash'))) { e.preventDefault(); helpDlg.showModal(); }
+  });
+
+  /* ================= start ================= */
+  render();
+  pushHistory();
+  updateUndoBtns();
+  save();
+  if (fromLink) setTimeout(() => toast('Розклад відкрито з посилання'), 600);
+})();
+</script>
+</body>
+</html>
